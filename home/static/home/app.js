@@ -1,55 +1,253 @@
-const defaultCourses=[
- {id:1,name:"Programozás alapjai",code:"PRG-101",day:1,start:"09:00",end:"11:00",room:"A-204",color:"blue"},
- {id:2,name:"Lineáris algebra",code:"MAT-220",day:2,start:"10:00",end:"12:00",room:"B-118",color:"purple"},
- {id:3,name:"Adatbázisrendszerek",code:"DB-204",day:3,start:"13:00",end:"15:00",room:"F-202",color:"orange"},
- {id:4,name:"Mesterséges intelligencia",code:"AI-310",day:4,start:"11:00",end:"13:00",room:"C-301",color:"green"},
- {id:5,name:"Angol szaknyelv",code:"ENG-105",day:5,start:"09:00",end:"10:30",room:"Ny-12",color:"pink"}
-];
-const palettes={blue:["#315bea","#edf2ff"],purple:["#7c4dcc","#f3edff"],orange:["#d97832","#fff1e5"],green:["#25886c","#e5f6ef"],pink:["#c95286","#fdeaf3"]};
-const storageKey="uniplan-courses";
-let courses=loadCourses();
-function loadCourses(){try{const saved=JSON.parse(localStorage.getItem(storageKey));return Array.isArray(saved)?saved:defaultCourses}catch(_){return defaultCourses}}
-function saveCourses(){localStorage.setItem(storageKey,JSON.stringify(courses))}
-function minutes(time){const [h,m]=time.split(":").map(Number);return h*60+m}
-function escapeHtml(value){const element=document.createElement("div");element.textContent=value||"";return element.innerHTML}
-function buildGrid(){
- const grid=document.getElementById("schedule-grid");
- grid.querySelectorAll(".time-label,.grid-cell,.course-block").forEach(element=>element.remove());
- for(let hour=8;hour<=19;hour++){
-  const label=document.createElement("div");label.className="time-label";label.style.gridRow=String(hour-7);label.textContent=`${hour}:00`;grid.appendChild(label);
-  for(let day=1;day<=5;day++){const cell=document.createElement("div");cell.className="grid-cell";cell.style.gridColumn=String(day+1);cell.style.gridRow=String(hour-7);grid.appendChild(cell)}
- }
- courses.forEach(course=>{
-  const start=minutes(course.start),end=minutes(course.end),[dark,light]=palettes[course.color]||palettes.blue;
-  const block=document.createElement("article");block.className="course-block";block.style.gridColumn=String(Number(course.day)+1);
-  block.style.gridRow=`${Math.floor((start-480)/60)+2}/${Math.floor((end-480)/60)+2}`;
-  block.style.setProperty("--block-dark",dark);block.style.setProperty("--block-light",light);
-  block.innerHTML=`<strong>${escapeHtml(course.name)}</strong><span>${escapeHtml(course.start)}–${escapeHtml(course.end)} · ${escapeHtml(course.room)}</span>`;
-  grid.appendChild(block);
- });
+const START_HOUR = 7;
+const END_HOUR = 20;
+const SLOT_MINUTES = 60;
+const ROW_HEIGHT = 56;
+
+const modal = document.getElementById("course-modal");
+const openModalBtn = document.getElementById("open-course-modal");
+const closeModalBtn = document.getElementById("close-course-modal");
+const form = document.getElementById("course-form");
+const formError = document.getElementById("form-error");
+const searchInput = document.getElementById("course-search");
+const courseList = document.getElementById("course-list");
+const clearScheduleBtn = document.getElementById("clear-schedule");
+const scheduleGrid = document.getElementById("schedule-grid");
+
+let courses = [];
+let editingCourseId = null;
+
+const modalTitle = modal ? modal.querySelector("h2") : null;
+const modalEyebrow = modal ? modal.querySelector(".eyebrow") : null;
+const submitBtn = form ? form.querySelector('button[type="submit"]') : null;
+
+function getCookie(name) {
+  const value = `; ${document.cookie}`;
+  const parts = value.split(`; ${name}=`);
+  if (parts.length === 2) {
+    return decodeURIComponent(parts.pop().split(";").shift());
+  }
+  return "";
 }
-function renderCourses(search=""){
- const list=document.getElementById("course-list"),query=search.trim().toLowerCase();list.innerHTML="";
- courses.filter(course=>`${course.name} ${course.code}`.toLowerCase().includes(query)).forEach(course=>{
-  const [dark]=palettes[course.color]||palettes.blue,item=document.createElement("div");item.className="course-item active";item.style.setProperty("--course-color",dark);
-  item.innerHTML=`<span class="course-color"></span><div><strong>${escapeHtml(course.name)}</strong><small>${escapeHtml(course.code)} · ${escapeHtml(course.room)}</small></div><button class="course-remove" type="button" data-id="${course.id}" aria-label="${escapeHtml(course.name)} törlése">×</button>`;
-  list.appendChild(item);
- });
+
+async function apiRequest(url, options = {}) {
+  const headers = { ...(options.headers || {}) };
+  const method = (options.method || "GET").toUpperCase();
+
+  if (method !== "GET" && method !== "HEAD") {
+    headers["X-CSRFToken"] = getCookie("csrftoken");
+  }
+  if (options.body && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
+
+  const response = await fetch(url, {
+    credentials: "same-origin",
+    ...options,
+    headers,
+  });
+
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(payload.error || `HTTP ${response.status}`);
+  }
+  return payload;
 }
-function hasConflict(candidate){return courses.some(course=>String(course.day)===String(candidate.day)&&minutes(candidate.start)<minutes(course.end)&&minutes(candidate.end)>minutes(course.start))}
-const modal=document.getElementById("course-modal");
-document.getElementById("open-course-modal").addEventListener("click",()=>modal.showModal());
-document.getElementById("close-course-modal").addEventListener("click",()=>modal.close());
-document.getElementById("course-form").addEventListener("submit",event=>{
- event.preventDefault();const form=event.currentTarget,data=Object.fromEntries(new FormData(form)),error=document.getElementById("form-error");
- if(minutes(data.end)<=minutes(data.start)){error.textContent="A befejezési időnek későbbinek kell lennie, mint a kezdésnek.";return}
- if(hasConflict(data)){error.textContent="Ebben az időpontban már van kurzus az órarendben.";return}
- courses.push({...data,id:Date.now()});saveCourses();renderCourses(document.getElementById("course-search").value);buildGrid();form.reset();error.textContent="";modal.close();
+
+function toMinutes(hhmm) {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+
+function openCourseModal(course = null) {
+  formError.textContent = "";
+  form.reset();
+
+  if (course) {
+    editingCourseId = course.id;
+    if (modalEyebrow) modalEyebrow.textContent = "Szerkesztés";
+    if (modalTitle) modalTitle.textContent = "Kurzus módosítása";
+    if (submitBtn) submitBtn.textContent = "Változtatások mentése";
+
+    if (form.elements.name) form.elements.name.value = course.name;
+    if (form.elements.code) form.elements.code.value = course.code;
+    if (form.elements.day) form.elements.day.value = String(course.day);
+    if (form.elements.color) form.elements.color.value = course.color;
+    if (form.elements.start) form.elements.start.value = course.start;
+    if (form.elements.end) form.elements.end.value = course.end;
+    if (form.elements.room) form.elements.room.value = course.room || "";
+  } else {
+    editingCourseId = null;
+    if (modalEyebrow) modalEyebrow.textContent = "Új kurzus";
+    if (modalTitle) modalTitle.textContent = "Kurzus hozzáadása";
+    if (submitBtn) submitBtn.textContent = "Kurzus hozzáadása";
+  }
+
+  modal.showModal();
+}
+
+function renderCourseList() {
+  courseList.innerHTML = "";
+  if (courses.length === 0) {
+    courseList.innerHTML = '<p class="empty-state">Még nincs felvett kurzus.</p>';
+    return;
+  }
+
+  for (const course of courses) {
+    const item = document.createElement("div");
+    item.className = `course-item color-${course.color}`;
+    item.dataset.courseId = String(course.id);
+    item.style.cursor = "pointer";
+
+    const info = document.createElement("div");
+    info.innerHTML = `<strong>${course.code}</strong> · ${course.name}<br><small>${course.start}–${course.end}${course.room ? ` · ${course.room}` : ""}</small>`;
+
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "delete-course";
+    delBtn.setAttribute("aria-label", `${course.name} törlése`);
+    delBtn.textContent = "×";
+    delBtn.addEventListener("click", async () => {
+      try {
+        await apiRequest(`/api/courses/${course.id}/`, { method: "DELETE" });
+        await loadCourses(searchInput.value);
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    item.append(info, delBtn);
+    courseList.appendChild(item);
+  }
+}
+
+function renderGrid() {
+  scheduleGrid.querySelectorAll(".time-slot, .course-block").forEach((el) => el.remove());
+
+  const totalHours = END_HOUR - START_HOUR;
+  scheduleGrid.style.gridTemplateRows = `48px repeat(${totalHours}, ${ROW_HEIGHT}px)`;
+
+  for (let hour = START_HOUR; hour < END_HOUR; hour += 1) {
+    const rowIndex = hour - START_HOUR + 2;
+
+    const label = document.createElement("div");
+    label.className = "time-slot time-label";
+    label.style.gridColumn = "1";
+    label.style.gridRow = `${rowIndex}`;
+    label.textContent = `${String(hour).padStart(2, "0")}:00`;
+    scheduleGrid.appendChild(label);
+
+    for (let day = 1; day <= 5; day += 1) {
+      const cell = document.createElement("div");
+      cell.className = "time-slot";
+      cell.style.gridColumn = `${day + 1}`;
+      cell.style.gridRow = `${rowIndex}`;
+      scheduleGrid.appendChild(cell);
+    }
+  }
+
+  for (const course of courses) {
+    const startMin = toMinutes(course.start);
+    const endMin = toMinutes(course.end);
+    const baseMin = START_HOUR * 60;
+
+    const topPx = ((startMin - baseMin) / SLOT_MINUTES) * ROW_HEIGHT;
+    const heightPx = Math.max(24, ((endMin - startMin) / SLOT_MINUTES) * ROW_HEIGHT);
+
+    const block = document.createElement("div");
+    block.className = `course-block color-${course.color}`;
+    block.dataset.courseId = String(course.id);
+    block.style.gridColumn = `${course.day + 1}`;
+    block.style.gridRow = `2 / span ${totalHours}`;
+    block.style.marginTop = `${topPx}px`;
+    block.style.height = `${heightPx}px`;
+    block.style.position = "relative";
+    block.style.zIndex = "2";
+    block.style.pointerEvents = "auto";
+    block.style.cursor = "pointer";
+    block.innerHTML = `<strong>${course.code}</strong><span>${course.name}</span><small>${course.start}–${course.end}${course.room ? ` · ${course.room}` : ""}</small>`;
+
+    scheduleGrid.appendChild(block);
+  }
+}
+
+async function loadCourses(query = "") {
+  const qs = query.trim() ? `?q=${encodeURIComponent(query.trim())}` : "";
+  const data = await apiRequest(`/api/courses/${qs}`);
+  courses = data.courses || [];
+  renderCourseList();
+  renderGrid();
+}
+
+courseList.addEventListener("click", (event) => {
+  if (event.target.closest(".delete-course")) return;
+  const item = event.target.closest(".course-item");
+  if (!item) return;
+  const courseId = Number(item.dataset.courseId);
+  const course = courses.find((c) => c.id === courseId);
+  if (course) openCourseModal(course);
 });
-document.getElementById("course-list").addEventListener("click",event=>{
- const button=event.target.closest(".course-remove");if(!button)return;
- courses=courses.filter(course=>String(course.id)!==button.dataset.id);saveCourses();renderCourses(document.getElementById("course-search").value);buildGrid();
+
+scheduleGrid.addEventListener("click", (event) => {
+  const block = event.target.closest(".course-block");
+  if (!block) return;
+  const courseId = Number(block.dataset.courseId);
+  const course = courses.find((c) => c.id === courseId);
+  if (course) openCourseModal(course);
 });
-document.getElementById("course-search").addEventListener("input",event=>renderCourses(event.target.value));
-document.getElementById("clear-schedule").addEventListener("click",()=>{courses=[];saveCourses();renderCourses();buildGrid();});
-renderCourses();buildGrid();
+
+openModalBtn.addEventListener("click", () => openCourseModal(null));
+
+closeModalBtn.addEventListener("click", () => {
+  editingCourseId = null;
+  modal.close();
+});
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  formError.textContent = "";
+
+  const fd = new FormData(form);
+  const body = JSON.stringify({
+    name: fd.get("name"),
+    code: fd.get("code"),
+    day: Number(fd.get("day")),
+    color: fd.get("color"),
+    start: fd.get("start"),
+    end: fd.get("end"),
+    room: fd.get("room") || "",
+  });
+
+  const isEditing = editingCourseId !== null;
+  const url = isEditing ? `/api/courses/${editingCourseId}/` : "/api/courses/";
+  const method = isEditing ? "PATCH" : "POST";
+
+  try {
+    await apiRequest(url, { method, body });
+    editingCourseId = null;
+    modal.close();
+    await loadCourses(searchInput.value);
+  } catch (err) {
+    formError.textContent = err.message;
+  }
+});
+
+clearScheduleBtn.addEventListener("click", async () => {
+  try {
+    await apiRequest("/api/courses/", { method: "DELETE" });
+    await loadCourses(searchInput.value);
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+searchInput.addEventListener("input", () => {
+  loadCourses(searchInput.value).catch((err) => {
+    formError.textContent = err.message;
+  });
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadCourses().catch((err) => {
+    courseList.innerHTML = `<p class="form-error">${err.message}</p>`;
+  });
+});
