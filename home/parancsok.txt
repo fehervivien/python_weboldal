@@ -1,3 +1,6 @@
 Futtatás: python manage.py runserver --settings=settings
 python manage.py makemigrations --settings=settings
 python manage.py migrate --settings=settings
+
+felhasználónév: superuser
+jelszo: super1234

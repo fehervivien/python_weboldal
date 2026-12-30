@@ -1,8 +1,15 @@
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.conf import settings
+
 
 
 class Course(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="courses",
+    )
     class Day(models.IntegerChoices):
         MONDAY = 1, "Hétfő"
         TUESDAY = 2, "Kedd"

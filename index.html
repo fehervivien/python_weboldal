@@ -4,28 +4,56 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>UniPlan - Órarendtervező</title>
+    <title>Órarendtervező</title>
     <link rel="stylesheet" href="{% static 'home/style.css' %}">
 </head>
 <body>
     <header class="topbar">
-        <a class="brand" href="/" aria-label="UniPlan főoldal"><span class="brand-mark">U</span><span>UniPlan</span></a>
-        <div class="term-select"><span>Aktív félév</span><strong>2026/27 ősz</strong></div>
-        <button class="icon-button" type="button" aria-label="Profil">JD</button>
+        <a class="brand" href="/" aria-label="Órarendtervező főoldal">
+            <span class="brand-mark" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <polyline points="12 7 12 12 15.5 14"></polyline>
+                </svg>
+            </span>
+            <span>Órarendtervező</span>
+        </a>
+        <div class="term-select">
+            <span>Aktív félév</span>
+            <strong>2026/27 ősz</strong>
+        </div>
+        <div class="auth-controls" style="display:flex; align-items:center; gap:10px; margin-right:24px;">
+            <label class="theme-switch" title="Téma váltása (sötét / világos)">
+                <input id="theme-toggle" type="checkbox" aria-label="Világos téma">
+                <span class="theme-slider" aria-hidden="true"></span>
+                <span id="theme-label" class="theme-label">Sötét</span>
+            </label>
+            <button id="open-auth-modal" class="icon-button" type="button" aria-label="Profil / Bejelentkezés" hidden>JD</button>
+            <button id="auth-logout-btn" class="today-button" type="button" hidden>Kilépés</button>
+        </div>
     </header>
     <main class="app">
         <aside class="sidebar">
             <div class="sidebar-heading">
-                <div><p class="eyebrow">Kurzusaim</p><h1>Órarend</h1></div>
+                <div>
+                    <p class="eyebrow">Kurzusaim</p>
+                    <h1>Órarend</h1>
+                </div>
                 <button id="open-course-modal" class="add-button" type="button" aria-label="Kurzus hozzáadása">+</button>
             </div>
-            <label class="search"><span aria-hidden="true">⌕</span><input id="course-search" type="search" placeholder="Kurzus keresése"></label>
+            <label class="search">
+                <span aria-hidden="true">⌕</span>
+                <input id="course-search" type="search" placeholder="Kurzus keresése">
+            </label>
             <div id="course-list" class="course-list"></div>
             <button id="clear-schedule" class="text-button" type="button">Órarend törlése</button>
         </aside>
         <section class="schedule-section">
             <div class="schedule-toolbar">
-                <div><p class="eyebrow">Heti nézet</p><h2>September 14 – 18</h2></div>
+                <div>
+                    <p class="eyebrow">Heti nézet</p>
+                    <h2>September 14 – 18</h2>
+                </div>
                 <div class="toolbar-actions">
                     <button class="nav-button" type="button" aria-label="Előző hét">‹</button>
                     <button class="today-button" type="button">Ma</button>
@@ -44,17 +72,37 @@
             </div>
         </section>
     </main>
+
     <dialog id="course-modal">
         <form id="course-form" method="dialog">
             <div class="modal-heading">
-                <div><p class="eyebrow">Új kurzus</p><h2>Kurzus hozzáadása</h2></div>
+                <div>
+                    <p class="eyebrow">Új kurzus</p>
+                    <h2>Kurzus hozzáadása</h2>
+                </div>
                 <button id="close-course-modal" class="icon-button muted" type="button" aria-label="Bezárás">×</button>
             </div>
             <label>Név<input name="name" required maxlength="40" placeholder="Pl. Adatbázisok"></label>
             <label>Kurzus kódja<input name="code" required maxlength="12" placeholder="DB-204"></label>
             <div class="form-row">
-                <label>Nap<select name="day" required><option value="1">Hétfő</option><option value="2">Kedd</option><option value="3">Szerda</option><option value="4">Csütörtök</option><option value="5">Péntek</option></select></label>
-                <label>Szín<select name="color"><option value="blue">Kék</option><option value="purple">Lila</option><option value="orange">Narancs</option><option value="green">Zöld</option><option value="pink">Rózsaszín</option></select></label>
+                <label>Nap
+                    <select name="day" required>
+                        <option value="1">Hétfő</option>
+                        <option value="2">Kedd</option>
+                        <option value="3">Szerda</option>
+                        <option value="4">Csütörtök</option>
+                        <option value="5">Péntek</option>
+                    </select>
+                </label>
+                <label>Szín
+                    <select name="color">
+                        <option value="blue">Kék</option>
+                        <option value="purple">Lila</option>
+                        <option value="orange">Narancs</option>
+                        <option value="green">Zöld</option>
+                        <option value="pink">Rózsaszín</option>
+                    </select>
+                </label>
             </div>
             <div class="form-row">
                 <label>Kezdés<input name="start" type="time" value="09:00" required></label>
@@ -65,6 +113,42 @@
             <button class="primary-button" type="submit">Kurzus hozzáadása</button>
         </form>
     </dialog>
+
+    <dialog id="auth-modal">
+        <form id="auth-form" method="dialog">
+            <div class="modal-heading">
+                <div>
+                    <p class="eyebrow">Fiók</p>
+                    <h2>Bejelentkezés</h2>
+                </div>
+                <button id="close-auth-modal" class="icon-button muted" type="button" aria-label="Bezárás">×</button>
+            </div>
+            <label>
+                Felhasználónév
+                <input type="text" name="username" required minlength="3" autocomplete="username">
+            </label>
+            <label id="auth-email-row" hidden>
+                E-mail (opcionális)
+                <input type="email" name="email" autocomplete="email" placeholder="nev@pelda.hu">
+            </label>
+            <label>
+                Jelszó
+                <input type="password" name="password" required minlength="6" autocomplete="current-password">
+            </label>
+            <label id="auth-confirm-row" hidden>
+                Jelszó megerősítése
+                <input type="password" name="password_confirm" autocomplete="new-password">
+            </label>
+            <p id="auth-error" class="form-error" role="alert"></p>
+            <div class="auth-actions">
+                <button type="submit" class="primary-button">Belépés</button>
+                <button id="auth-toggle-mode" type="button" class="text-button">
+                    Nincs még fiókod? Regisztrálj
+                </button>
+            </div>
+        </form>
+    </dialog>
+
     <script src="{% static 'home/app.js' %}"></script>
 </body>
 </html>

@@ -60,6 +60,7 @@ button {
   height: 30px;
   display: grid;
   place-items: center;
+  line-height: 0;
   border-radius: 9px;
   color: #ffffff;
   background: var(--blue);
@@ -518,4 +519,224 @@ dialog::backdrop {
     height: 650px;
     padding: 20px 16px;
   }
+}
+.auth-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: 24px;
+}
+
+.auth-user-label {
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+#course-form,
+#auth-form {
+  display: grid;
+  gap: 14px;
+  padding: 26px;
+}
+
+#course-form label,
+#auth-form label {
+  display: grid;
+  gap: 7px;
+  color: #c5d3e8;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#course-form input,
+#course-form select,
+#auth-form input,
+#auth-form select {
+  width: 100%;
+  height: 40px;
+  padding: 0 11px;
+  border: 1px solid #49628c;
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+#course-form input:focus,
+#course-form select:focus,
+#auth-form input:focus,
+#auth-form select:focus {
+  outline: 2px solid rgba(112, 151, 255, 0.5);
+  outline-offset: 1px;
+}
+
+.auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+:root {
+  --header-surface: var(--surface);
+  --grid-head-bg: #223049;
+  --input-border: #49628c;
+  --label-ink: #c5d3e8;
+  --danger-ink: #fecdd3;
+  --dialog-shadow: 0 24px 80px rgba(10, 17, 32, 0.55);
+  --backdrop-bg: rgba(13, 20, 36, 0.52);
+  --switch-track: #3a4f73;
+  --switch-thumb: #eef3fa;
+}
+
+:root[data-theme="light"] {
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --surface-2: #edf1f7;
+  --ink: #182234;
+  --muted: #52627c;
+  --line: #d6dde8;
+  --blue: #3b6ef6;
+  --blue-hover: #2d5ce0;
+  --header-surface: #ffffff;
+  --grid-head-bg: #eef2f8;
+  --input-border: #b8c4d6;
+  --label-ink: #33435d;
+  --danger-ink: #b91c1c;
+  --dialog-shadow: 0 20px 60px rgba(24, 34, 52, 0.18);
+  --backdrop-bg: rgba(24, 34, 52, 0.35);
+  --switch-track: #cbd5e1;
+  --switch-thumb: #ffffff;
+}
+
+:root[data-theme="light"] body {
+  color-scheme: light;
+}
+
+.topbar {
+  background: var(--header-surface);
+}
+
+.corner,
+.day-heading,
+.time-label {
+  background: var(--grid-head-bg);
+}
+
+.course-block span,
+.course-block small {
+  color: var(--ink);
+}
+
+:root[data-theme="light"] .course-item.active {
+  box-shadow: 0 6px 18px rgba(24, 34, 52, 0.12);
+}
+
+:root[data-theme="light"] .delete-course,
+:root[data-theme="light"] .course-remove {
+  background: rgba(24, 34, 52, 0.08);
+}
+
+:root[data-theme="light"] .delete-course:hover,
+:root[data-theme="light"] .course-remove:hover {
+  color: #991b1b;
+  background: rgba(220, 38, 38, 0.16);
+}
+
+dialog {
+  box-shadow: var(--dialog-shadow);
+}
+
+dialog::backdrop {
+  background: var(--backdrop-bg);
+}
+
+#course-form label,
+#auth-form label {
+  color: var(--label-ink);
+}
+
+#course-form input,
+#course-form select,
+#auth-form input,
+#auth-form select {
+  border-color: var(--input-border);
+}
+
+.form-error {
+  color: var(--danger-ink);
+}
+
+/* Témaváltó csúszka */
+.theme-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.theme-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.theme-slider {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--switch-track);
+  border: 1px solid var(--line);
+  transition: background-color 0.2s ease;
+}
+
+.theme-slider::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--switch-thumb);
+  transition: transform 0.2s ease;
+}
+
+.theme-switch input:checked + .theme-slider {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+.theme-switch input:checked + .theme-slider::after {
+  transform: translateX(20px);
+}
+
+.theme-switch input:focus-visible + .theme-slider {
+  outline: 2px solid rgba(112, 151, 255, 0.65);
+  outline-offset: 2px;
+}
+
+.theme-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  min-width: 44px;
+}
+.auth-login-button {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.auth-login-button:hover {
+  border-color: var(--blue);
+  background: var(--bg);
 }

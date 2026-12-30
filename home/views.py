@@ -24,8 +24,14 @@ def _parse_time(value: str) -> time:
     return time(hour=hours, minute=minutes)
 
 
-def _has_overlap(day: int, start_time: time, end_time: time, exclude_id: int | None = None) -> bool:
-    qs = Course.objects.filter(day=day)
+def _has_overlap(
+    user,
+    day: int,
+    start_time: time,
+    end_time: time,
+    exclude_id: int | None = None,
+) -> bool:
+    qs = Course.objects.filter(user=user, day=day)
     if exclude_id is not None:
         qs = qs.exclude(pk=exclude_id)
     for course in qs:
@@ -34,11 +40,21 @@ def _has_overlap(day: int, start_time: time, end_time: time, exclude_id: int | N
     return False
 
 
+def _require_auth(request):
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Bejelentkezés szükséges."}, status=401)
+    return None
+
+
 @require_http_methods(["GET", "POST", "DELETE"])
 def courses_collection(request):
+    auth_err = _require_auth(request)
+    if auth_err:
+        return auth_err
+
     if request.method == "GET":
         query = request.GET.get("q", "").strip().lower()
-        courses = list(Course.objects.all())
+        courses = list(Course.objects.filter(user=request.user))
         if query:
             courses = [
                 c
@@ -50,7 +66,7 @@ def courses_collection(request):
         return JsonResponse({"courses": [c.to_dict() for c in courses]})
 
     if request.method == "DELETE":
-        deleted, _ = Course.objects.all().delete()
+        deleted, _ = Course.objects.filter(user=request.user).delete()
         return JsonResponse({"deleted": deleted})
 
     try:
@@ -66,6 +82,7 @@ def courses_collection(request):
         return JsonResponse({"error": "Érvénytelen bemeneti adatok."}, status=400)
 
     course = Course(
+        user=request.user,
         name=name,
         code=code,
         day=day,
@@ -81,9 +98,12 @@ def courses_collection(request):
         messages = []
         for field_errors in exc.message_dict.values():
             messages.extend(field_errors)
-        return JsonResponse({"error": " ".join(messages) or "Érvénytelen kurzusadatok."}, status=400)
+        return JsonResponse(
+            {"error": " ".join(messages) or "Érvénytelen kurzusadatok."},
+            status=400,
+        )
 
-    if _has_overlap(day, start_time, end_time):
+    if _has_overlap(request.user, day, start_time, end_time):
         return JsonResponse(
             {"error": "Ezen a napon már van kurzus az átfedő időszakban."},
             status=409,
@@ -95,8 +115,12 @@ def courses_collection(request):
 
 @require_http_methods(["PATCH", "DELETE"])
 def course_detail(request, course_id: int):
+    auth_err = _require_auth(request)
+    if auth_err:
+        return auth_err
+
     try:
-        course = Course.objects.get(pk=course_id)
+        course = Course.objects.get(pk=course_id, user=request.user)
     except Course.DoesNotExist:
         return JsonResponse({"error": "Kurzus nem található."}, status=404)
 
@@ -129,9 +153,18 @@ def course_detail(request, course_id: int):
         messages = []
         for field_errors in exc.message_dict.values():
             messages.extend(field_errors)
-        return JsonResponse({"error": " ".join(messages) or "Érvénytelen kurzusadatok."}, status=400)
+        return JsonResponse(
+            {"error": " ".join(messages) or "Érvénytelen kurzusadatok."},
+            status=400,
+        )
 
-    if _has_overlap(course.day, course.start_time, course.end_time, exclude_id=course.id):
+    if _has_overlap(
+        request.user,
+        course.day,
+        course.start_time,
+        course.end_time,
+        exclude_id=course.id,
+    ):
         return JsonResponse(
             {"error": "Ezen a napon már van kurzus az átfedő időszakban."},
             status=409,
